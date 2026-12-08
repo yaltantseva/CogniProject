@@ -10,6 +10,6 @@ public interface ITokenValidation {
     string Key { get; }
     public TokenValidationParameters GetValidationParameters(bool allowExpired = false);
     public ClaimsPrincipal GetPrincipalFromToken(string token, bool allowExpired = false);
-    public AccessTokenPayload GetTokenPayload(string token, bool allowExpired=false);
+    public AccessTokenPayload? GetTokenPayload(string token, bool allowExpired=false);
     public SigningCredentials GetSigningCredentials();
 }

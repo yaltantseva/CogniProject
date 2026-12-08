@@ -53,7 +53,7 @@ public class TokenService : ITokenService
 
         return refreshToken;
     }
-    public AccessTokenPayload GetTokenPayload(string token, bool allowExpired=false){
+    public AccessTokenPayload? GetTokenPayload(string token, bool allowExpired=false){
         var p = _tokenValidation.GetPrincipalFromToken(token, allowExpired);
         return AccessTokenPayload.FromClaimsPrincipal(p);
     }

@@ -24,7 +24,7 @@ public class AccessTokenPayload {
         return new ClaimsIdentity(claims, "jwt");
     }
 
-    public static AccessTokenPayload FromClaimsPrincipal(ClaimsPrincipal principal)
+    public static AccessTokenPayload? FromClaimsPrincipal(ClaimsPrincipal principal)
     {
         var userIdClaim = principal.FindFirst("userId");
         var roleClaim = principal.FindFirst(ClaimTypes.Role);

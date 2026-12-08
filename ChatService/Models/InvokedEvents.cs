@@ -34,7 +34,7 @@ public abstract class InvokedEvent // Мда, и никаких Self-типов
                 "InvitedToChat" => JsonSerializer.Deserialize<InvitedToChat>(json),
                 _ => null
             };
-        } catch (Exception _ex) {
+        } catch (Exception) {
             return null;
         }
     }
@@ -162,7 +162,7 @@ public class NewMessageEvent : InvokedEvent {
             date = msg.Date,
             isEdited = msg.IsEdited,
             isFunctional = msg.IsFunctional,
-            attachments = msg.Attachments
+            attachments = msg.Attachments ?? new List<string>()
         };
     }
 }
@@ -200,7 +200,7 @@ public class MessageDeletedEvent : InvokedEvent {
     [CustomEventDescription("Id of deleted message; Message id is ordered and isn't chat-unique")]
     public int messageId { get; set; }
     [CustomEventDescription("UserId of sender")]
-    public string senderId { get; set; }
+    public string senderId { get; set; } = string.Empty;
     [CustomEventDescription("Chat id")]
     public required string chatId { get; set; }
     [ListenableEventName]
@@ -218,7 +218,7 @@ public class MessageEditedEvent : InvokedEvent{
     [CustomEventDescription("New message text")]
     public required string newMessage { get; set; }
     [CustomEventDescription("UserId of sender")]
-    public string senderId { get; set; }
+    public string senderId { get; set; } = string.Empty;
     [ListenableEventName]
     public override string type => "MsgEdited";
     public override byte[] Serialize() => Encoding.UTF8.GetBytes(JsonSerializer.Serialize(this));

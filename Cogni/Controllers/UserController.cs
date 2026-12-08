@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Authorization;
 using System.Net.Mime;
 using Cogni.Extensions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Swashbuckle.Swagger.Annotations;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
@@ -283,7 +282,7 @@ namespace Cogni.Controllers
         }
 
         /// <summary>
-        /// Получение нескольких пользователей по List<id>
+        /// Получение нескольких пользователей по списку id
         /// </summary>
         /// <remarks></remarks>
         [HttpPost]
@@ -298,5 +297,5 @@ namespace Cogni.Controllers
 public class ImageUploadRequest
 {
     [Required]
-    public IFormFile Picture { get; set; }
+    public IFormFile Picture { get; set; } = null!;
 }

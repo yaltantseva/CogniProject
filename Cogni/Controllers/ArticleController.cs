@@ -31,7 +31,7 @@ namespace Cogni.Controllers
         {
             var articles = await _articleService.GetAllAsync();
 
-            var articlesResponse = articles.Select(a => new ArticlesResponse(a.Id, a.ArticleName, a.Annotation)).ToList();
+            var articlesResponse = articles.Select(a => new ArticlesResponse(a.Id, a.ArticleName ?? string.Empty, a.Annotation)).ToList();
             return Ok(articlesResponse);
         }
 
@@ -50,9 +50,13 @@ namespace Cogni.Controllers
             await _articleService.IncrementArticleReadsAsync(id);
 
             article = await _articleService.GetArticleByIdAsync(id);
+            if (article == null)
+            {
+                return NotFound();
+            }
 
             var urls = article.ArticleImages?.Select(i => i.ImageUrl).ToList() ?? new List<string>();
-            var articleResponse = new ArticleResponse(article.Id, article.ArticleName, article.ArticleBody, urls, article.IdUser, article.Annotation, article.Created, article.ReadsNumber, article.ArticlePreview);
+            var articleResponse = new ArticleResponse(article.Id, article.ArticleName ?? string.Empty, article.ArticleBody ?? string.Empty, urls, article.IdUser, article.Annotation, article.Created, article.ReadsNumber, article.ArticlePreview);
 
             return Ok(articleResponse);
 
@@ -85,7 +89,7 @@ namespace Cogni.Controllers
                 var createdArticle = await _articleService.CreateArticleAsync(normalizedRequest, userId);
 
                 var imageUrls = createdArticle.ArticleImages.Select(i => i.ImageUrl).ToList();
-                var articleResponse = new ArticleResponse(createdArticle.Id, createdArticle.ArticleName, createdArticle.ArticleBody, imageUrls, createdArticle.IdUser, createdArticle.Annotation, createdArticle.Created, createdArticle.ReadsNumber, createdArticle.ArticlePreview);
+                var articleResponse = new ArticleResponse(createdArticle.Id, createdArticle.ArticleName ?? string.Empty, createdArticle.ArticleBody ?? string.Empty, imageUrls, createdArticle.IdUser, createdArticle.Annotation, createdArticle.Created, createdArticle.ReadsNumber, createdArticle.ArticlePreview);
 
                 return CreatedAtAction(nameof(GetArticleById), new { id = createdArticle.Id }, articleResponse);
             }
@@ -93,11 +97,11 @@ namespace Cogni.Controllers
             {
                 return BadRequest(ex.Message);
             }
-            catch (SixLabors.ImageSharp.UnknownImageFormatException ex)
+            catch (SixLabors.ImageSharp.UnknownImageFormatException)
             {
                 return BadRequest("Неподдерживаемый формат изображения");
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 return StatusCode(500, "Произошла ошибка при создании статьи");
             }
@@ -128,7 +132,7 @@ namespace Cogni.Controllers
                 var updatedArticle = await _articleService.UpdateArticleAsync(request.IdArticle, request, userId, isAdmin);
 
                 var imageUrls = updatedArticle.ArticleImages.Select(i => i.ImageUrl).ToList();
-                var articleResponse = new ArticleResponse(updatedArticle.Id, updatedArticle.ArticleName, updatedArticle.ArticleBody, imageUrls, updatedArticle.IdUser, updatedArticle.Annotation, updatedArticle.Created, updatedArticle.ReadsNumber, updatedArticle.ArticlePreview);
+                var articleResponse = new ArticleResponse(updatedArticle.Id, updatedArticle.ArticleName ?? string.Empty, updatedArticle.ArticleBody ?? string.Empty, imageUrls, updatedArticle.IdUser, updatedArticle.Annotation, updatedArticle.Created, updatedArticle.ReadsNumber, updatedArticle.ArticlePreview);
 
                 return Ok(articleResponse);
             }

@@ -3,7 +3,6 @@ using Cogni.Abstractions.Services;
 using Cogni.Contracts.Requests;
 using Cogni.Contracts.Responses;
 using Cogni.Database.Entities;
-using Swashbuckle.Swagger;
 
 namespace Cogni.Services
 {

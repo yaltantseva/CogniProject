@@ -54,14 +54,14 @@ namespace Cogni.Services
                     article.IdUser,
                     article.ArticlePreview,
                     avatarUrl,
-                    user.Name, // Имя автора
+                    user.Name ?? string.Empty, // Имя автора
                     article.ReadsNumber ?? 0,
                     timeSincePublication,
                     
                     // Достаем MBTI из навигации. Если её нет, то null
                     user.IdMbtiTypeNavigation != null ? user.IdMbtiTypeNavigation.NameOfType : null, 
                     
-                    article.ArticleName,
+                    article.ArticleName ?? string.Empty,
                     article.Annotation
                 );
                 
@@ -83,7 +83,7 @@ namespace Cogni.Services
             return articles.Select(article => (article.Id, article.ArticleName)).ToList();
         }
 
-        public async Task<ArticleModel> GetArticleByIdAsync(int id)
+        public async Task<ArticleModel?> GetArticleByIdAsync(int id)
         {
             var article = await _articleRepository.GetById(id);
             return article != null ? ToModel(article) : null;
@@ -118,7 +118,7 @@ namespace Cogni.Services
 
             List<string> imageUrls = article.ArticleImages.Select(ai => ai.ImageUrl).ToList();
 
-            Article createdArticle = await _articleRepository.Create(article.ArticleName, article.ArticleBody, imageUrls, article.IdUser, article.Annotation, article.ArticlePreview);
+            Article createdArticle = await _articleRepository.Create(article.ArticleName ?? string.Empty, article.ArticleBody ?? string.Empty, imageUrls, article.IdUser, article.Annotation ?? string.Empty, article.ArticlePreview);
 
             return createdArticle;
         }

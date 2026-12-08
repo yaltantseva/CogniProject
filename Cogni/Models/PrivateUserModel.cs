@@ -3,19 +3,19 @@ namespace Cogni.Models;
 public class PrivateUserModel
 {
     public int Id {get; set;}
-    public string Name {get; set;}
-    public string Surname {get; set;}
+    public string Name {get; set;} = string.Empty;
+    public string Surname {get; set;} = string.Empty;
     public string? Description {get; set;}
     public string? Image {get; set;}
     public string? BannerImage {get; set;}
-    public string Role {get; set;}
+    public string Role {get; set;} = string.Empty;
     public int? LastLogin {get; set;}
-    public byte[] Salt {get; set;}
+    public byte[] Salt {get; set;} = Array.Empty<byte>();
     public string? PasswordHash {get; set;}
     public string? Email {get; set;}
     public int IdRole {get; set;}
     public int IdMbtiType {get; set;}
-    public string MbtiType {get; set;}
+    public string MbtiType {get; set;} = string.Empty;
     public string? RoleName {get; set;}
     public string? ActiveAvatar {get; set;}
 

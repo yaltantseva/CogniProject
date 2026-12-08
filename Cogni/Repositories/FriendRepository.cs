@@ -8,8 +8,6 @@ namespace Cogni.Database.Repositories;
 
 public class FriendRepository : IFriendRepository
 {
-    // todo: put it somewhere else
-    private readonly string placeholderImage = "https://yt3.googleusercontent.com/cBNnmASNGeUEDG3ij8pHF6592DTJWnwRPsrAGIql7p5P7hdw9VwQ_HJdZG9Pwjk806tQCMTbhw=s900-c-k-c0x00ffffff-no-rj";
     private readonly CogniDbContext _context;
     public FriendRepository(CogniDbContext context)
     {
@@ -23,8 +21,8 @@ public class FriendRepository : IFriendRepository
             .Select(u => new FriendDto
             {
                 Id = u.Id,
-                Name = u.Name,
-                Surname = u.Surname,
+                Name = u.Name ?? string.Empty,
+                Surname = u.Surname ?? string.Empty,
                 PicUrl = u.Avatars.Where(a => a.IsActive ?? false).Select(a => a.AvatarUrl).FirstOrDefault(),
                 Mbti = u.IdMbtiTypeNavigation.Id
             })

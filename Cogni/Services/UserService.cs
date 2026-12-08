@@ -103,7 +103,7 @@ public class UserService : IUserService
             };
             var newuser = await _userRepository.CreateUser(userEntity);
             return newuser.ToAuthed(
-                _tokenService.GenerateAccessToken(new AccessTokenPayload(newuser.Id, newuser.RoleName)),
+                _tokenService.GenerateAccessToken(new AccessTokenPayload(newuser.Id, newuser.RoleName ?? string.Empty)),
                 _tokenService.GenerateRefreshToken(newuser.Id),
                 _tokenService.GetRefreshTokenExpireTime(),
                 _tokenService.GetAccessTokenExpireTime()
@@ -127,10 +127,10 @@ public class UserService : IUserService
     public async Task<AuthedUserModel?> Login(string email, string password)
     {
         var user =  await _userRepository.GetPrivateUserByEmail(email);
-        if(user != null && _passwordHasher.VerifyPassword(password, user.PasswordHash, user.Salt))
+        if(user != null && _passwordHasher.VerifyPassword(password, user.PasswordHash ?? string.Empty, user.Salt))
         {
             return user.ToAuthed(
-                _tokenService.GenerateAccessToken(new AccessTokenPayload(user.Id, user.RoleName)),
+                _tokenService.GenerateAccessToken(new AccessTokenPayload(user.Id, user.RoleName ?? string.Empty)),
                 _tokenService.GenerateRefreshToken(user.Id),
                 _tokenService.GetAccessTokenExpireTime(),
                 _tokenService.GetRefreshTokenExpireTime()

@@ -134,7 +134,7 @@ builder.Services.AddAuthentication(x =>
             ValidateAudience = true,
             ValidateIssuer = true,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = AuthOptions.GetSymmetricSecurityKey(builder.Configuration["Token:Key"]),
+            IssuerSigningKey = AuthOptions.GetSymmetricSecurityKey(builder.Configuration["Token:Key"] ?? throw new InvalidOperationException("Token:Key is not configured.")),
             ValidateLifetime = true
         };
     });

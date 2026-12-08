@@ -18,9 +18,9 @@ public class TokenValidation : ITokenValidation {
 
     public TokenValidation(IConfiguration config)
     {
-        Issuer = config["Token:Issuer"];
-        Audience = config["Token:Audience"];
-        Key = config["Token:Key"];
+        Issuer = config["Token:Issuer"] ?? throw new InvalidOperationException("Token:Issuer is not configured.");
+        Audience = config["Token:Audience"] ?? throw new InvalidOperationException("Token:Audience is not configured.");
+        Key = config["Token:Key"] ?? throw new InvalidOperationException("Token:Key is not configured.");
     }
 
     public TokenValidationParameters GetValidationParameters(bool allowExpired = false) {
@@ -50,7 +50,7 @@ public class TokenValidation : ITokenValidation {
         return principal;
     }
 
-    public AccessTokenPayload GetTokenPayload(string token, bool allowExpired=false){
+    public AccessTokenPayload? GetTokenPayload(string token, bool allowExpired=false){
         var p = GetPrincipalFromToken(token, allowExpired);
         return AccessTokenPayload.FromClaimsPrincipal(p);
     }

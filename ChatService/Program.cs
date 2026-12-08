@@ -26,7 +26,7 @@ try
        .SetBasePath(Directory.GetCurrentDirectory())
        .AddJsonFile("secrets.json", optional: true, reloadOnChange: true);
 }
-catch (Exception ex) { }
+catch (Exception) { }
 
 
 builder.Services.AddLogging();
@@ -98,7 +98,8 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
 
 builder.Services.AddDbContext<CogniDbContext>();
 
-var rabbitMqConnectionString = builder.Configuration.GetValue<string>("RabbitMQ:ConnectionString");
+var rabbitMqConnectionString = builder.Configuration.GetValue<string>("RabbitMQ:ConnectionString")
+    ?? throw new InvalidOperationException("RabbitMQ:ConnectionString is not configured.");
 builder.Services.AddSingleton(await new ConnectionFactory { Uri = new Uri(rabbitMqConnectionString) }.CreateConnectionAsync());
 
 builder.Services.AddMinio(client =>
@@ -135,7 +136,7 @@ builder.Services.AddAuthentication(x =>
             ValidateAudience = true,
             ValidateIssuer = true,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = AuthOptions.GetSymmetricSecurityKey(builder.Configuration["Token:Key"]),
+            IssuerSigningKey = AuthOptions.GetSymmetricSecurityKey(builder.Configuration["Token:Key"] ?? throw new InvalidOperationException("Token:Key is not configured.")),
             ValidateLifetime = true
         };
     });

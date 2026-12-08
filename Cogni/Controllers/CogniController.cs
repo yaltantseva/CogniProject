@@ -137,6 +137,7 @@ namespace Cogni.Controllers
         public async Task DeleteQuestions(int id)
         {
             var q = await _context.MbtiQuestions.FindAsync(id);
+            if (q is null) return;
             _context.MbtiQuestions.Remove(q);
             await _context.SaveChangesAsync();
         }
@@ -198,8 +199,9 @@ namespace Cogni.Controllers
         [HttpPut]
         public async Task ChangeMbtiName(int id, string name)
         {
-            var type =await _context.MbtiTypes.FindAsync(id);
-            type.NameOfType= name;
+            var type = await _context.MbtiTypes.FindAsync(id);
+            if (type is null) return;
+            type.NameOfType = name;
             await _context.SaveChangesAsync();
         }
         /// <summary>

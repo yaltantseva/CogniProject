@@ -47,10 +47,11 @@ public class ChatHubController : Hub
     public override async Task OnConnectedAsync()
     {
         _logger.LogInformation("Connected: {ConnectionId}", Context.ConnectionId);
-        var token = Context.GetHttpContext()?.Request.Query["token"];
+        var token = Context.GetHttpContext()?.Request.Query["token"].ToString();
         _logger.LogDebug("Token: {Token}", token);
         try {
-            var payload = _tokenValidation.GetTokenPayload(token);
+            var payload = _tokenValidation.GetTokenPayload(token ?? string.Empty)
+                ?? throw new InvalidOperationException("Invalid token payload");
             _logger.LogDebug("Payload: {Payload}", payload);
             var userId = payload.UserId;
             _hubService.AddRel(userId.ToString(), Context.ConnectionId);
@@ -175,7 +176,7 @@ public class ChatHubController : Hub
             return;
         }
         _logger.LogInformation("Sending msg for chatId: {ChatId} {Message} {Attachments}", chatId, msg, attachments);
-        var message = await _db.SendMsg(chatId, user, msg, attachments);
+        var message = await _db.SendMsg(chatId, user, msg, attachments ?? new List<string>());
         await _redisRepository.StopTyping(user, chatId);
         await Clients.Caller.SendAsync("MsgSent", message);
     }

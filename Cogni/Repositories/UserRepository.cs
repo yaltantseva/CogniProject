@@ -64,7 +64,7 @@ public class UserRepository : IUserRepository
         if (user == null){
             return null;
         }
-        return new UserCredsModel{Id = user.Id, PasswordHash = user.PasswordHash, Salt = user.Salt};
+        return new UserCredsModel{Id = user.Id, PasswordHash = user.PasswordHash ?? string.Empty, Salt = user.Salt ?? Array.Empty<byte>()};
     }
 
     public async Task SetMbtiType(int userId, int mbtiId)
@@ -247,8 +247,8 @@ public class UserRepository : IUserRepository
             .Select(x => new FriendDto
             {
                 Id = x.Id,
-                Name = x.Name,
-                Surname = x.Surname,
+                Name = x.Name ?? string.Empty,
+                Surname = x.Surname ?? string.Empty,
                 PicUrl = x.PicUrl,
                 Mbti = x.IdMbtiType,
                 CompatibilityPercentage = x.Compatibility
@@ -295,8 +295,8 @@ public class UserRepository : IUserRepository
             .Select(x => new FriendDto
             {
                 Id = x.Id,
-                Name = x.Name,
-                Surname = x.Surname,
+                Name = x.Name ?? string.Empty,
+                Surname = x.Surname ?? string.Empty,
                 PicUrl = x.PicUrl,
                 Mbti = x.IdMbtiType,
                 CompatibilityPercentage = x.Compatibility
@@ -309,17 +309,17 @@ public class UserRepository : IUserRepository
         return new PrivateUserModel
         {
             Id = user.Id,
-            Name = user.Name,
-            Surname = user.Surname,
+            Name = user.Name ?? string.Empty,
+            Surname = user.Surname ?? string.Empty,
             Description = user.Description,
-            Salt = user.Salt,
+            Salt = user.Salt ?? Array.Empty<byte>(),
             PasswordHash = user.PasswordHash,
             Email = user.Email,
             BannerImage = user.BannerImage,
             IdRole = user.IdRole,
             IdMbtiType = user.IdMbtiType,
-            MbtiType = user.IdMbtiTypeNavigation.NameOfType,
-            RoleName = user.IdRoleNavigation.NameRole,
+            MbtiType = user.IdMbtiTypeNavigation?.NameOfType ?? string.Empty,
+            RoleName = user.IdRoleNavigation?.NameRole,
             LastLogin = user.LastLogin  == null ? null : (int)(user.LastLogin.Value.Subtract(new DateTime(1970, 1, 1))).TotalSeconds,
             ActiveAvatar = avatar == null ? "" : avatar.AvatarUrl
         };
@@ -335,11 +335,11 @@ public class UserRepository : IUserRepository
         return users.Select(u => new PublicUserModel
         {
             Id = u.Id,
-            Name = u.Name,
-            Surname = u.Surname,
+            Name = u.Name ?? string.Empty,
+            Surname = u.Surname ?? string.Empty,
             Description = u.Description,
             BannerImage = u.BannerImage,
-            TypeMbti = u.IdMbtiTypeNavigation?.NameOfType,
+            TypeMbti = u.IdMbtiTypeNavigation?.NameOfType ?? string.Empty,
             ActiveAvatar = u.Avatars.FirstOrDefault(a => a.IsActive == true)?.AvatarUrl,
             LastLogin = u.LastLogin  == null ? null : (int)(u.LastLogin.Value.Subtract(new DateTime(1970, 1, 1))).TotalSeconds,
         }).ToList();

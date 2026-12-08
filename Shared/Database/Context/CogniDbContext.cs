@@ -9,7 +9,7 @@ namespace Cogni.Database.Context;
 
 public partial class CogniDbContext : DbContext
 {
-    private readonly string connectionString;
+    private readonly string? connectionString;
     public CogniDbContext()
     {
     }

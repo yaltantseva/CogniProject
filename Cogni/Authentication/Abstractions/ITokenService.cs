@@ -5,7 +5,7 @@ public interface ITokenService
 {
     string GenerateAccessToken(AccessTokenPayload payload);
     string GenerateRefreshToken(int id);
-    AccessTokenPayload GetTokenPayload(string token, bool allowExpired=false);
+    AccessTokenPayload? GetTokenPayload(string token, bool allowExpired=false);
     DateTime GetRefreshTokenExpireTime();
     DateTime GetAccessTokenExpireTime();
     Task RevokeRefreshTokens(int userId);
