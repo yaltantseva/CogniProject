@@ -850,7 +850,8 @@ public static class DevelopmentDatabaseSeeder
 
         // id берём из БД по имени — не полагаемся на порядок в HasData
         var typeIds = await context.MbtiTypes
-            .ToDictionaryAsync(t => t.NameOfType, t => t.Id);
+            .Where(t => t.NameOfType != null)
+            .ToDictionaryAsync(t => t.NameOfType!, t => t.Id);
 
         var rows = new List<MbtiCompatibility>(16 * 16);
         for (var i = 0; i < CompatibilityTypeOrder.Length; i++)

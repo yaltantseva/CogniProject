@@ -35,7 +35,7 @@ namespace Cogni.Database.Repositories
         {
             return await _context.Users
                 .Where(u => u.Id == userId)
-                .Select(u => (int?)u.IdMbtiType)
+                .Select(u => u.IdMbtiType == 0 ? (int?)null : u.IdMbtiType)
                 .FirstOrDefaultAsync();
         }
     }
