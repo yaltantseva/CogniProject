@@ -12,6 +12,8 @@ public class Message
     public DateTime Date { get; set; } = DateTime.UtcNow;
     public bool IsEdited { get; set; } = false;
     public bool IsFunctional { get; set; } = false;
+    public bool IsRead { get; set; } = false;
+    public DateTime? ReadAt { get; set; }
     public List<string>? Attachments { get; set; }
     public List<MessageStatus> MessageStatuses { get; set; } = new();
     public static Message ChatCreated(Guid chatId, int userId) {

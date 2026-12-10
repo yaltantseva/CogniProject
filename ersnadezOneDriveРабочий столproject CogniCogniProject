@@ -1,0 +1,25 @@
+* [32mfeature/track-12[m
+  feature/track-3-optimization[m
+  feature/track-7[m
+  master[m
+  [31mremotes/origin/HEAD[m -> origin/master
+  [31mremotes/origin/develop-k1tsun34u[m
+  [31mremotes/origin/feature/README-upgrade[m
+  [31mremotes/origin/feature/dev-db-migrations-seed[m
+  [31mremotes/origin/feature/hobby-tags[m
+  [31mremotes/origin/feature/track-12[m
+  [31mremotes/origin/feature/track-3-optimization[m
+  [31mremotes/origin/feature/track-7[m
+  [31mremotes/origin/feature/track10[m
+  [31mremotes/origin/fix/article-idor[m
+  [31mremotes/origin/fix/chat[m
+  [31mremotes/origin/fix/ef-core-logging[m
+  [31mremotes/origin/fix/logger-di-fix[m
+  [31mremotes/origin/fix/master&documentation-fix[m
+  [31mremotes/origin/fix/minio-image-fix[m
+  [31mremotes/origin/fix/post-reactions[m
+  [31mremotes/origin/fix/production-cors[m
+  [31mremotes/origin/fix/scoped-di-cors[m
+  [31mremotes/origin/fix/upload-security[m
+  [31mremotes/origin/master[m
+  [31mremotes/origin/review/fix-chat-performance-and-db-constraints[m

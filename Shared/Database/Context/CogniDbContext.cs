@@ -357,6 +357,13 @@ public partial class CogniDbContext : DbContext
             e.Property(m => m.Date).HasColumnName("date");
             e.Property(m => m.IsEdited).HasColumnName("is_edited");
             e.Property(m => m.IsFunctional).HasColumnName("is_functional");
+            e.Property(m => m.IsRead)
+                .HasColumnName("is_read")
+                .HasDefaultValue(false);
+            e.Property(m => m.ReadAt)
+                .HasColumnName("read_at");
+            e.HasIndex(m => new { m.ChatId, m.IsRead, m.SenderId })
+                .HasDatabaseName("IX_messages_dialog_unread");
             // e.Property(m => m.Attachments).HasColumnName("attachments");
             // e.Property(m => m.MessageStatuses).HasColumnName("message_statuses");
             e.ToTable("messages");

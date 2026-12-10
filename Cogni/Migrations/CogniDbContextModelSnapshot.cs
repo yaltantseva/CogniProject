@@ -441,10 +441,20 @@ namespace Cogni.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_functional");
 
+                    b.Property<bool>("IsRead")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_read");
+
                     b.Property<string>("Msg")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("msg");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
 
                     b.Property<int>("SenderId")
                         .HasColumnType("integer")
@@ -453,6 +463,9 @@ namespace Cogni.Migrations
                     b.HasKey("MessageId");
 
                     b.HasIndex("AvatarId");
+
+                    b.HasIndex("ChatId", "IsRead", "SenderId")
+                        .HasDatabaseName("IX_messages_dialog_unread");
 
                     b.ToTable("messages", (string)null);
                 });
