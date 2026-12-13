@@ -7,4 +7,12 @@ public interface IRedisRepository
     Task Typing(string user, string chatId);
     Task StopTyping(string user, string chatId);
     Task<Dictionary<string, string?>> GetTyping(string[] keys);
+    // Увеличить счетчик непрочитанных (при отправке сообщения)
+    Task IncrementUnreadAsync(string userId, string chatId);
+    
+    // Сбросить счетчик в 0 (при прочтении)
+    Task ResetUnreadAsync(string userId, string chatId);
+    
+    // Получить все непрочитанные для пользователя (для списка диалогов)
+    Task<Dictionary<string, int>> GetUnreadCountsAsync(string userId);
 }

@@ -109,8 +109,8 @@ builder.Services.AddMinio(client =>
     var minioSecretKey = builder.Configuration.GetValue<string>("Minio:SecretKey");
 
     client.WithEndpoint(minioEndpoint)
-          .WithCredentials(minioAccessKey, minioSecretKey)
-          .WithSSL(false);
+        .WithCredentials(minioAccessKey, minioSecretKey)
+        .WithSSL(false);
 });
 
 builder.Services.AddSignalR();
@@ -120,6 +120,7 @@ builder.Services.AddTransient<IHubService, HubService>();
 builder.Services.AddTransient<IRedisRepository, RedisRepository>();
 builder.Services.AddHostedService<RabbitMqConsumerService>();
 builder.Services.AddControllers();
+builder.Services.AddScoped<IChatService, ChatService.Services.ChatService>();
 
 builder.Services.AddAuthentication(x =>
 {

@@ -178,6 +178,17 @@ public class ChatHubController : Hub
         _logger.LogInformation("Sending msg for chatId: {ChatId} {Message} {Attachments}", chatId, msg, attachments);
         var message = await _db.SendMsg(chatId, user, msg, attachments ?? new List<string>());
         await _redisRepository.StopTyping(user, chatId);
+        if (message != null)
+        {
+            var members = await _db.GetChatMembers(chatId);
+            foreach (var memberId in members)
+            {
+                if (memberId != user)
+                {
+                    await _redisRepository.IncrementUnreadAsync(memberId, chatId);
+                }
+            }
+        }
         await Clients.Caller.SendAsync("MsgSent", message);
     }
 
@@ -278,6 +289,8 @@ public class ChatHubController : Hub
 
         // Вызываем метод репозитория, который теперь возвращает список ID отправителей
         var senderIds = await _db.ReadMessages(chatId, user, lastReadMessageId);
+        
+        await _redisRepository.ResetUnreadAsync(user, chatId);
 
         // Рассылаем событие MessagesRead каждому отправителю
         foreach (var senderId in senderIds) {
