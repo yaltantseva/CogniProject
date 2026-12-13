@@ -268,14 +268,24 @@ public class ChatHubController : Hub
         }
     }
 
-    [InvokableSignalREvent($"Used for marking messages in specific chat as readen"),
+    [InvokableSignalREvent("Used for marking messages in specific chat as readen"),
     EventArgDescription("chatId", "Id of chat"),
-    EventArgDescription("lastMessageId", "Id of last readen message"),
-    SignalRCustomEventDescription("Send -1 as lastMessageId to mark all messages as readen")]
-    public async Task ReadMessages(string chatId, int lastMessageId) {
+    EventArgDescription("lastReadMessageId", "Id of last readen message"),
+    SignalRCustomEventDescription("Send -1 as lastReadMessageId to mark all messages as readen. Sends MessagesRead event to senders.")]
+    public async Task MarkDialogAsRead(string chatId, int lastReadMessageId) {
         var user = _hubService.GetUserId(Context.ConnectionId);
         if (user == null) return;
-        await _db.ReadMessages(chatId, user, lastMessageId);
+
+        // Вызываем метод репозитория, который теперь возвращает список ID отправителей
+        var senderIds = await _db.ReadMessages(chatId, user, lastReadMessageId);
+
+        // Рассылаем событие MessagesRead каждому отправителю
+        foreach (var senderId in senderIds) {
+            await _hubService.SendMessage("MessagesRead", senderId.ToString(), new {
+                chatId = chatId,
+                lastReadMessageId = lastReadMessageId
+            });
+        }
     }
 
     [InvokableSignalREvent($"Used for deleting message"),
