@@ -70,7 +70,25 @@ public class RabbitMqConsumerService : BackgroundService
                 _logger.LogError(ex, "Error processing RabbitMQ message");
             }
         };
-        await channel.BasicConsumeAsync(queueName.QueueName, autoAck: true, consumer);
-        await Task.Delay(Timeout.Infinite, stoppingToken); // Keep it alive
+        
+        try
+        {
+            await channel.BasicConsumeAsync(
+                queueName.QueueName,
+                autoAck: true,
+                consumer
+            );
+
+            await Task.Delay(Timeout.Infinite, stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            _logger.LogInformation("RabbitMQ consumer is stopping");
+        }
+        finally
+        {
+            await channel.CloseAsync();
+            await channel.DisposeAsync();
+        }
     }
 }

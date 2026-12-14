@@ -34,6 +34,7 @@ public partial class User
     public int IdMbtiType { get; set; }
 
     public DateTime? LastLogin { get; set; }
+    public DateTime? LastSeenAt { get; set; }
 
     public virtual ICollection<Article> Articles { get; set; } = new List<Article>();
 

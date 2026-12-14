@@ -21,18 +21,24 @@ public class ChatHubController : Hub
     private readonly IChatRepository _db;
     private readonly IRedisRepository _redisRepository;
     private readonly TokenValidation _tokenValidation;
+    private readonly IPresenceService _presenceService;
+    private readonly ITypingService _typingService;
     public ChatHubController(
         ILogger<ChatHubController> logger,
         IHubService hubService,
         IRedisRepository redis,
         IChatRepository db,
-        IConfiguration config
+        IConfiguration config,
+        IPresenceService presenceService,
+        ITypingService typingService
     ) {
         _logger = logger;
         _hubService = hubService;
         _redisRepository = redis;
         _db = db;
         _tokenValidation = new TokenValidation(config);
+        _presenceService = presenceService;
+        _typingService = typingService;
     }
 
     [InvokableSignalREvent("Connection root"),
@@ -46,28 +52,92 @@ public class ChatHubController : Hub
     )]
     public override async Task OnConnectedAsync()
     {
-        _logger.LogInformation("Connected: {ConnectionId}", Context.ConnectionId);
+        _logger.LogInformation(
+            "Connected: {ConnectionId}",
+            Context.ConnectionId
+        );
+
         var token = Context.GetHttpContext()?.Request.Query["token"].ToString();
-        _logger.LogDebug("Token: {Token}", token);
-        try {
+        string? userId = null;
+        try
+        {
             var payload = _tokenValidation.GetTokenPayload(token ?? string.Empty)
                 ?? throw new InvalidOperationException("Invalid token payload");
+            userId = payload.UserId.ToString();
             _logger.LogDebug("Payload: {Payload}", payload);
-            var userId = payload.UserId;
-            _hubService.AddRel(userId.ToString(), Context.ConnectionId);
+            _hubService.AddRel(userId, Context.ConnectionId);
+            await _presenceService.HeartbeatAsync(
+                userId,
+                Context.ConnectionId
+            );
+
             await base.OnConnectedAsync();
-        } catch (Exception e) {
-            _logger.LogWarning("Aborted due invalid token: {ErrorMessage}", e.Message);
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(
+                e,
+                "Failed to establish connection {ConnectionId}",
+                Context.ConnectionId
+            );
+
+            if (userId != null)
+            {
+                try
+                {
+                    await _presenceService.DisconnectAsync(
+                        userId,
+                        Context.ConnectionId
+                    );
+                }
+                catch (Exception cleanupException)
+                {
+                    _logger.LogError(
+                        cleanupException,
+                        "Failed to clean up presence for {UserId}",
+                        userId
+                    );
+                }
+
+                _hubService.RemoveRel(Context.ConnectionId);
+            }
+
             Context.Abort();
-            return;
         }
     }
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        _logger.LogInformation("Disconnected: {ConnectionId}", Context.ConnectionId);
-        _hubService.RemoveRel(Context.ConnectionId);
-        await base.OnDisconnectedAsync(exception);
+        _logger.LogInformation(
+            "Disconnected: {ConnectionId}",
+            Context.ConnectionId
+        );
+
+        var userId = _hubService.GetUserId(Context.ConnectionId);
+        try
+        {
+            if (userId != null)
+            {
+                await _presenceService.DisconnectAsync(
+                    userId,
+                    Context.ConnectionId
+                );
+            }
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(
+                e,
+                "Failed to update presence on disconnect: UserId={UserId}, ConnectionId={ConnectionId}",
+                userId,
+                Context.ConnectionId
+            );
+        }
+        finally
+        {
+            _hubService.RemoveRel(Context.ConnectionId);
+            await base.OnDisconnectedAsync(exception);
+        }
     }
 
     [InvokableSignalREvent($"Used for notifying that client is online. Send every (" + RedisRepository.ONLINE_LIFETIME_SECONDS + " - 1) seconds.")]
@@ -111,7 +181,12 @@ public class ChatHubController : Hub
         var user = _hubService.GetUserId(Context.ConnectionId);
         if (user == null) return;
         var chat_list = await _db.GetChatList(user);
-        _logger.LogDebug("Chat list: {ChatList}", chat_list);
+        _logger.LogInformation(
+            "GetChatList called. UserId: {UserId}, Chats count: {Count}, Chat IDs: {ChatIds}",
+            user,
+            chat_list.Count,
+            string.Join(", ", chat_list.Select(c => c.id))
+        );
         if (chat_list.Count == 0){
             return;
         }
@@ -228,12 +303,14 @@ public class ChatHubController : Hub
         await _db.AddToGroup(user, chatId, userId);
     }
 
-    [InvokableSignalREvent($"Used for notifying that client is typing in specific chat. Send every (" + RedisRepository.TYPING_LIFETIME_SECONDS + " - 1) seconds."),
+    [InvokableSignalREvent("Used for notifying that client is typing in specific chat."),
     EventArgDescription("chatId", "Id of chat")]
-    public async Task Typing(string chatId) {
+    public async Task SendTyping(string chatId)
+    {
         var user = _hubService.GetUserId(Context.ConnectionId);
-        if (user == null) return;
-        await _redisRepository.Typing(user, chatId);
+        if (user == null)
+            return;
+        await _typingService.NotifyTypingAsync(user, chatId);
     }
 
     [InvokableSignalREvent("Used for getting typing chats."),
@@ -301,6 +378,19 @@ public class ChatHubController : Hub
         if (err != null) {
             await Clients.Caller.SendAsync("ErrorResponse", err);
         }
+    }
+
+    [InvokableSignalREvent("Heartbeat: refresh online presence")]
+    public async Task Heartbeat()
+    {
+        var userId = _hubService.GetUserId(Context.ConnectionId);
+        if (userId == null)
+            return;
+
+        await _presenceService.HeartbeatAsync(
+            userId,
+            Context.ConnectionId
+        );
     }
 }
 

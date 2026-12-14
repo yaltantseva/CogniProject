@@ -40,7 +40,7 @@ services:
       [
         "redis-server",
         "--requirepass", "password",
-        "--user", "user", "on", ">password", "~*", "allcommands",
+        "--user", "user", "on", ">password", "~*", "&presence:*", "&typing:*", "allcommands",
         "--user", "default", "off", "nopass", "nocommands"
       ]
     volumes:

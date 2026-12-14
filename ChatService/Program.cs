@@ -113,6 +113,22 @@ builder.Services.AddMinio(client =>
           .WithSSL(false);
 });
 
+builder.Services.AddScoped<IPresenceService, PresenceService>();
+builder.Services.AddSingleton<PresenceEventService>();
+builder.Services.AddSingleton<IPresenceEventPublisher>(sp =>
+    sp.GetRequiredService<PresenceEventService>());
+builder.Services.AddHostedService(sp =>
+    sp.GetRequiredService<PresenceEventService>());
+builder.Services.AddHostedService<PresenceCleanupService>();
+
+builder.Services.AddSingleton<TypingEventService>();
+builder.Services.AddSingleton<ITypingService>(
+    sp => sp.GetRequiredService<TypingEventService>()
+);
+builder.Services.AddHostedService(
+    sp => sp.GetRequiredService<TypingEventService>()
+);
+
 builder.Services.AddSignalR();
 builder.Services.AddScoped<ChatHubController>();
 builder.Services.AddTransient<IChatRepository, ChatRepository>();

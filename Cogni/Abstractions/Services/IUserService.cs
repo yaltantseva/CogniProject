@@ -3,6 +3,7 @@ using Cogni.Database.Entities;
 using Cogni.Contracts.Requests;
 using System.Threading.Tasks;
 using System.Reflection.Metadata;
+using Cogni.Contracts.Responses;
 
 namespace Cogni.Abstractions.Services;
 public interface IUserService
@@ -23,4 +24,5 @@ public interface IUserService
     Task<List<FriendDto>> GetRandomUsers(int userId, int startsFrom, int limit, bool sortByCompatibility = false);
     Task<List<FriendDto>> SearchUserByNameAndType(int userId, string NameSurname, int mbtiType, bool sortByCompatibility = false);
     Task<List<PublicUserModel>> GetUsersByIds(List<int> userIds);
+    Task<Dictionary<int, UserOnlineStatusResponse>> GetOnlineStatuses(List<int> userIds);
 }
