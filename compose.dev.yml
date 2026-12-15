@@ -105,6 +105,7 @@ services:
     command: ["run"]
     environment:
       MIGRATE: 'true'
+      Minio__PublicUrl: "http://localhost:9000"
     depends_on:
       postgres:
         condition: service_healthy
