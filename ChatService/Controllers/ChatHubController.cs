@@ -151,6 +151,8 @@ public class ChatHubController : Hub
         var msgs = await _db.GetMsgs(chatId, user, startId, amount, toNew);
         _logger.LogDebug("Will send: {Messages}", msgs);
         await Clients.Caller.SendAsync("Msgs", msgs);
+        var maxOtherLastReaden = await _db.GetMaxOtherLastReaden(chatId, user);
+        await Clients.Caller.SendAsync("ChatReadStatus", new { chatId, lastReadMessageId = maxOtherLastReaden });
     }
 
     [InvokableSignalREvent("Used for sending messages."),

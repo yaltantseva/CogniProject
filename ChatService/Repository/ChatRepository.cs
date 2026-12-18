@@ -364,6 +364,16 @@ public class ChatRepository : IChatRepository
         }.Serialize());
         return null;
     }
+
+    public async Task<int> GetMaxOtherLastReaden(string chatId, string userId) {
+        if (!Guid.TryParse(chatId, out var chatGuid) || !int.TryParse(userId, out var userIntId)) {
+            return 0;
+        }
+        return await _dbContext.MessageStatus
+            .Where(ms => ms.ChatId == chatGuid && ms.UserId != userIntId)
+            .Select(ms => (int?)ms.LastReaden)
+            .MaxAsync() ?? 0;
+    }
 }
 
 

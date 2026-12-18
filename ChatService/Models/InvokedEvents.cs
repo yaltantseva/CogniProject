@@ -191,7 +191,7 @@ public class MessagesReadenEvent : InvokedEvent {
     [ListenableEventName]
     public override string type => "MsgsReaden";
     public override byte[] Serialize() => Encoding.UTF8.GetBytes(JsonSerializer.Serialize(this));
-    public override async Task<List<string>> GetRecievers(IChatRepository _db) => [this.user_id];
+    public override async Task<List<string>> GetRecievers(IChatRepository _db) => await _db.GetChatMembers(this.chatId);
 
 }
 
