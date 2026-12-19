@@ -691,6 +691,10 @@ namespace Cogni.Migrations
                         .HasColumnName("last_login")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("last_seen_at");
+
                     b.Property<string>("Name")
                         .HasMaxLength(45)
                         .HasColumnType("character varying(45)")

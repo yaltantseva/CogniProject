@@ -196,6 +196,10 @@ public partial class CogniDbContext : DbContext
                 .HasForeignKey(d => d.IdRole)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("customuser_id_role_fkey");
+            
+            entity.Property(e => e.LastSeenAt)
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("last_seen_at");
         });
 
 
