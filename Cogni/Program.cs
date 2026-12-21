@@ -150,6 +150,16 @@ if (args.Contains("--seed-dev", StringComparer.OrdinalIgnoreCase))
     return;
 }
 
+if (args.Contains("--migrate-only", StringComparer.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<CogniDbContext>();
+
+    await dbContext.Database.MigrateAsync();
+
+    return;
+}
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
@@ -161,22 +171,23 @@ app.UseCors("Default");
 
 if (Environment.GetEnvironmentVariable("MIGRATE")?.ToLower() == "true")
 {
-    using (var scope = app.Services.CreateScope())
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<CogniDbContext>();
+    try
     {
-        var dbContext = scope.ServiceProvider.GetRequiredService<CogniDbContext>();
-        try
-        {
-            dbContext.Database.Migrate();
-        }
-        catch (Exception ex)
-        {
-            var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-            logger.LogError(ex, "An error occurred while applying migrations.");
-        }
+        dbContext.Database.Migrate();
+    }
+    catch (Exception ex)
+    {
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "An error occurred while applying migrations.");
     }
 }
 
-app.UseHttpsRedirection();
+if (Environment.GetEnvironmentVariable("ENABLE_HTTPS_REDIRECTION")?.ToLower() == "true")
+{
+    app.UseHttpsRedirection();
+}
 app.UseMiddleware<TokenExceptionHandlingMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
