@@ -282,5 +282,3 @@ dotnet ef database update --project Cogni/Cogni.csproj --startup-project Cogni/C
 * `kate.demo@cogni.local`
 * `dmitry.demo@cogni.local`
 
-
-
