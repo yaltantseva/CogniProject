@@ -120,23 +120,35 @@ public class TypingEventService : BackgroundService, ITypingService
         CancellationToken stoppingToken
     )
     {
-        await _subscriber.SubscribeAsync(
-            RedisChannel.Literal(ChannelName),
-            (channel, value) =>
-            {
-                if (!_eventQueue.Writer.TryWrite(value.ToString()))
+        try
+        {
+            await _subscriber.SubscribeAsync(
+                RedisChannel.Literal(ChannelName),
+                (channel, value) =>
                 {
-                    _logger.LogWarning(
-                        "Failed to enqueue typing event: {Event}",
-                        value
-                    );
-                }
-            });
+                    if (!_eventQueue.Writer.TryWrite(value.ToString()))
+                    {
+                        _logger.LogWarning(
+                            "Failed to enqueue typing event: {Event}",
+                            value
+                        );
+                    }
+                });
 
-        _logger.LogInformation(
-            "Subscribed to Redis channel {Channel}",
-            ChannelName
-        );
+            _logger.LogInformation(
+                "Subscribed to Redis channel {Channel}",
+                ChannelName
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to subscribe to Redis channel {Channel}. Typing pub/sub disabled; check Redis ACL permissions (&typing:*).",
+                ChannelName
+            );
+            return;
+        }
 
         try
         {
