@@ -126,7 +126,7 @@ services:
       context: .
       dockerfile: ./ChatService/Dockerfile.dev
     ports:
-      - "15108:5108"
+      - "5108:5108"
     image: chat-backend
     restart: unless-stopped
     entrypoint: ["sh", "-c"]
