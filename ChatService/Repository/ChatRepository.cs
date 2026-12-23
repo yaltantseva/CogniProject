@@ -275,16 +275,20 @@ public class ChatRepository : IChatRepository
         return;
     }
 
-    public async Task ReadMessages(string chatId, string userId, int lastMessageId) {
-        if (!Guid.TryParse(chatId, out var chatGuid)) return;
+        public async Task<List<int>> ReadMessages(string chatId, string userId, int lastMessageId) {
+        var resultSenders = new List<int>();
+
+        if (!Guid.TryParse(chatId, out var chatGuid)) return resultSenders;
         var chat = await _dbContext.Chats
             .Include(c => c.Members)
             .FirstOrDefaultAsync(c => c.Id == chatGuid);
-        if (chat == null) return; 
-        if (!int.TryParse(userId, out var userIntId)) return;
+        if (chat == null) return resultSenders; 
+        
+        if (!int.TryParse(userId, out var userIntId)) return resultSenders;
         var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userIntId);
-        if (user == null) return; 
-        if (!chat.Members.Any(m => m.UserId == user.Id)) return;
+        if (user == null) return resultSenders; 
+        if (!chat.Members.Any(m => m.UserId == user.Id)) return resultSenders;
+
         var last = lastMessageId;
         if (lastMessageId == -1) {
             last = await _dbContext.Messages
@@ -293,14 +297,37 @@ public class ChatRepository : IChatRepository
                 .Select(m => (int?)m.MessageId)
                 .FirstOrDefaultAsync() ?? 0;
         }
+
+        // 1. Обновляем MessageStatus (для счетчика непрочитанных)
         var existingStatus = await _dbContext.MessageStatus
             .FirstOrDefaultAsync(ms => ms.UserId == user.Id && ms.ChatId == chatGuid);
-        if (existingStatus != null){existingStatus.LastReaden = last;}
-        else{
+        if (existingStatus != null) {
+            existingStatus.LastReaden = last;
+        } else {
             _dbContext.MessageStatus.Add(new MessageStatus { LastReaden = last, UserId = user.Id, ChatId = chatGuid });
         }
+
+        // 2. Обновляем таблицу Messages (Задача 2: IsRead и ReadAt)
+        var messagesToRead = await _dbContext.Messages
+            .Where(m => m.ChatId == chatGuid 
+                    && m.MessageId <= last 
+                    && m.SenderId != user.Id 
+                    && !m.IsRead)
+            .ToListAsync();
+
+        if (messagesToRead.Any()) {
+            // Запоминаем ID тех, кто отправил эти сообщения
+            resultSenders = messagesToRead.Select(m => m.SenderId).Distinct().ToList();
+            
+            foreach (var msg in messagesToRead) {
+                msg.IsRead = true;
+                msg.ReadAt = DateTime.UtcNow;
+            }
+        }
+
         await _dbContext.SaveChangesAsync();
-        // TODO: optimize
+
+        // 3. Отправляем RabbitMQ ивент (как было раньше, для счетчика)
         var unreadCount = await _dbContext.Messages.Where(m => m.ChatId == chatGuid && ((m.SenderId != user.Id) || m.IsFunctional) && m.MessageId > last).CountAsync();
         await SendEvent(new MessagesReadenEvent {
             chatId = chatId,
@@ -308,6 +335,9 @@ public class ChatRepository : IChatRepository
             user_id = userId,
             lastMessageId = last
         }.Serialize());
+
+        // Возвращаем список отправителей, чтобы хаб разослал им SignalR-уведомления
+        return resultSenders;
     }
 
     public async Task<string?> DeleteMessage(int messageId, string userId) {

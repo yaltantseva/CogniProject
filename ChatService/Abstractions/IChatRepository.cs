@@ -16,7 +16,7 @@ public interface IChatRepository
     Task<string?> DeleteChat(string chatId, string userId);
     Task AddToGroup(string invokerId, string chatId, string userId);
     Task<string?> EditMessage(int messageId, string new_message, string userId);
-    Task ReadMessages(string chatId, string userId, int lastMessageId);
+    Task<List<int>> ReadMessages(string chatId, string userId, int lastMessageId);
     Task<int> GetMaxOtherLastReaden(string chatId, string userId);
     Task<string?> DeleteMessage(int messageId, string userId);
     Task<string?> RenameGroup(string chatId, string new_name, string userId);
