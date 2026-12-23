@@ -58,24 +58,36 @@ public class PresenceEventService : BackgroundService, IPresenceEventPublisher
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _subscriber = _redis.GetSubscriber();
-        await _subscriber.SubscribeAsync(
-            RedisChannel.Literal(ChannelName),
-            (channel, value) =>
-            {
-                if (!_eventQueue.Writer.TryWrite(value.ToString()))
+        try
+        {
+            _subscriber = _redis.GetSubscriber();
+            await _subscriber.SubscribeAsync(
+                RedisChannel.Literal(ChannelName),
+                (channel, value) =>
                 {
-                    _logger.LogWarning(
-                        "Failed to enqueue presence event: {Event}",
-                        value
-                    );
-                }
-            });
+                    if (!_eventQueue.Writer.TryWrite(value.ToString()))
+                    {
+                        _logger.LogWarning(
+                            "Failed to enqueue presence event: {Event}",
+                            value
+                        );
+                    }
+                });
 
-        _logger.LogInformation(
-            "Subscribed to Redis channel {Channel}",
-            ChannelName
-        );
+            _logger.LogInformation(
+                "Subscribed to Redis channel {Channel}",
+                ChannelName
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to subscribe to Redis channel {Channel}. Presence pub/sub disabled; check Redis ACL permissions (&presence:*).",
+                ChannelName
+            );
+            return;
+        }
 
         try
         {
