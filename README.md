@@ -97,6 +97,10 @@
   ```powershell
   docker compose -f compose.dev.yml down
   ```
+* **Сборка ChatService**:
+  ```powershell
+  docker compose -f compose.dev.yml run --rm --no-deps --entrypoint sh dev_chat_service -c "dotnet build"
+  ```
 
 ---
 

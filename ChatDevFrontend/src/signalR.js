@@ -21,6 +21,9 @@ export function updateStatus(status) {
 let connection = null;
 
 export async function startSignalRConnection(token) {
+    console.log("Starting SignalR connection...");
+    console.log("SignalR URL:", `${apiBase}/chat/hub?token=${token}`);
+
     if (connection) {
         console.warn("SignalR connection already exists. Closing existing connection...");
         await stopSignalRConnection();
@@ -37,80 +40,88 @@ export async function startSignalRConnection(token) {
         console.warn("SignalR Disconnected.");
         showToast("SignalR Disconnected.");
         clearUserChats();
-        imHereDaemon.stop();
+        heartbeatDaemon.stop();
         fetchDmsDaemon.stop();
         updateStatus(false);
     });
 
-    await connection.start().then(() => {
-        imHereDaemon.start();
-        fetchDmsDaemon.start();
-        getChatList();
-    });
+    console.log("Connecting to SignalR...");
+    try {
+        await connection.start().then(() => {
+            heartbeatDaemon.start();
+            fetchDmsDaemon.start();
+            getChatList();
+        });
 
-    console.log("SignalR Connected");
-    updateStatus(true);
+        console.log("SignalR Connected");
+        updateStatus(true);
 
-    connection.on("ChatList", async function (notification) {
-        for (const chat of notification) {
-            console.log(chat)
+        connection.on("ChatList", async function (notification) {
+            for (const chat of notification) {
+                console.log(chat)
+                await addChat(
+                    chat.name, 
+                    chat.id, 
+                    chat.isDm, 
+                    chat.members,
+                    chat.lastMessage, 
+                    chat.unreadCount
+                );
+            }
+        });
+
+        connection.on("NewChatAdded", async function (notification) {
             await addChat(
-                chat.name, 
-                chat.id, 
-                chat.isDm, 
-                chat.members,
-                chat.lastMessage, 
-                chat.unreadCount
-            );
-        }
-    });
-
-    connection.on("NewChatAdded", async function (notification) {
-        await addChat(
-            notification.name, 
-            notification.chatId, 
-            notification.isDm, 
-            notification.members, 
-            notification.lastMessage, 
-            notification.unreadCount);
-    });
-    connection.on("ChatRemoved", function (notification) {
-        removeChat(notification.chatId);
-    });
-    connection.on("Msgs", async function (messages) {
-        await addMessages(messages)
-    });
-    connection.on("MsgSent", function (message) {
-        addSentMessage(message) 
-    });
-    connection.on("NewMsg", async function (notification) {
-        await handleNewMessage(notification);
-    });
-    connection.on("UsersOnline", function (notification) {
-        updateOnlineUsers(notification)
-    });
-    connection.on("ChatsTyping", async function (notification) {
-        await UpdateChatTyping(notification)
-    });
-    connection.on("ErrorResponse", function (notification) {
-        showToast(notification);
-    });
-    connection.on("MsgsReaden", function (notification) {
-        setUnreadenCounter(notification.chatId, notification.unreadCount);
-    });
-    connection.on("GroupRenamed", function (notification) {
-        RenameGroupChat(notification.chatId, notification.newName)
-    });
-    connection.on("MsgDeleted", function (notification) {
-        deleteMessageHandler(notification.senderId, notification.chatId, notification.messageId)
-    });
-    connection.on("MsgEdited", async function (notification) {
-        await editMessageHandler(notification.senderId, notification.chatId, notification.messageId, notification.newMessage);
-    });
+                notification.name, 
+                notification.chatId, 
+                notification.isDm, 
+                notification.members, 
+                notification.lastMessage, 
+                notification.unreadCount);
+        });
+        connection.on("ChatRemoved", function (notification) {
+            removeChat(notification.chatId);
+        });
+        connection.on("Msgs", async function (messages) {
+            await addMessages(messages)
+        });
+        connection.on("MsgSent", function (message) {
+            addSentMessage(message) 
+        });
+        connection.on("NewMsg", async function (notification) {
+            await handleNewMessage(notification);
+        });
+        connection.on("UsersOnline", function (notification) {
+            updateOnlineUsers(notification)
+        });
+        connection.on("ChatsTyping", async function (notification) {
+            await UpdateChatTyping(notification)
+        });
+        connection.on("ErrorResponse", function (notification) {
+            showToast(notification);
+        });
+        connection.on("MsgsReaden", function (notification) {
+            setUnreadenCounter(notification.chatId, notification.unreadCount);
+        });
+        connection.on("GroupRenamed", function (notification) {
+            RenameGroupChat(notification.chatId, notification.newName)
+        });
+        connection.on("MsgDeleted", function (notification) {
+            deleteMessageHandler(notification.senderId, notification.chatId, notification.messageId)
+        });
+        connection.on("MsgEdited", async function (notification) {
+            await editMessageHandler(notification.senderId, notification.chatId, notification.messageId, notification.newMessage);
+        });
+    } catch (error) {
+        console.error("SignalR connection failed:", error);
+        updateStatus(false);
+        throw error;
+    }
 }
 
 export async function stopSignalRConnection() {
     if (connection) {
+        heartbeatDaemon.stop();
         await connection.stop();
         updateStatus(false);
         console.log("Disconnected from SignalR");
@@ -120,8 +131,17 @@ export async function stopSignalRConnection() {
 
 // signalR isnt case-sensitive, u can use any of this: GetMsgs/getmsgs/getMsgs/GeTmSgS
 
-export function imHere() {
-    connection.invoke("imHere");
+export async function heartbeat() {
+    if (
+        !connection
+        || connection.state !== signalR.HubConnectionState.Connected
+    ) return;
+
+    try {
+        await connection.invoke("Heartbeat");
+    } catch (error) {
+        console.error("Heartbeat failed:", error);
+    }
 }
 
 export function createGroup(group, users) {
@@ -187,28 +207,29 @@ export function deleteMessage(messageId) {
     connection.invoke("deleteMessage", messageId);
 }
 
-class ImHereDaemon {
-    constructor(interval = 1000) {
+class HeartbeatDaemon {
+    constructor(interval = 30000) {
         this.interval = interval;
-        this.running = false;
-        this.loop();
-    }
-    start() {
-        this.running = true;
-    }
-    stop() {
-        this.running = false;
+        this.timer = null;
     }
 
-    loop() {
-        if (this.running){
-            imHere();
+    start() {
+        if (this.timer !== null) return;
+
+        this.timer = setInterval(() => {
+            heartbeat();
+        }, this.interval);
+    }
+
+    stop() {
+        if (this.timer !== null) {
+            clearInterval(this.timer);
+            this.timer = null;
         }
-        setTimeout(() => this.loop(), this.interval);
     }
 }
 
-var imHereDaemon = new ImHereDaemon(1000);
+var heartbeatDaemon = new HeartbeatDaemon(30000);
 
 class FetchDmsDaeman {
     constructor(interval = 1000) {

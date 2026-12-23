@@ -307,6 +307,25 @@ namespace Cogni.Controllers
         {
             return await _userService.GetUsersByIds(userIds);
         }
+
+        /// <summary>
+        /// Получение онлайн-статусов пользователей
+        /// </summary>
+        [HttpPost]
+        [Authorize]
+        public async Task<ActionResult<Dictionary<int, UserOnlineStatusResponse>>> GetOnlineStatuses(
+            [FromBody] GetOnlineStatusesRequest request)
+        {
+            if (request.UserIds == null)
+                return BadRequest("UserIds is required.");
+
+            if (request.UserIds.Count > 500)
+                return BadRequest("Too many user IDs. Maximum is 500.");
+
+            var statuses = await _userService.GetOnlineStatuses(request.UserIds);
+
+            return Ok(statuses);
+        }
     }
 }
 

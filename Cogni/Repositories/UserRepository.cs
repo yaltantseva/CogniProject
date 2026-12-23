@@ -336,6 +336,7 @@ public class UserRepository : IUserRepository
             MbtiType = user.IdMbtiTypeNavigation?.NameOfType ?? string.Empty,
             RoleName = user.IdRoleNavigation?.NameRole,
             LastLogin = user.LastLogin  == null ? null : (int)(user.LastLogin.Value.Subtract(new DateTime(1970, 1, 1))).TotalSeconds,
+            LastSeenAt = user.LastSeenAt  == null ? null : (int)(user.LastSeenAt.Value.Subtract(new DateTime(1970, 1, 1))).TotalSeconds,
             ActiveAvatar = avatar == null ? "" : avatar.AvatarUrl
         };
     }
@@ -357,7 +358,21 @@ public class UserRepository : IUserRepository
             TypeMbti = u.IdMbtiTypeNavigation?.NameOfType ?? string.Empty,
             ActiveAvatar = u.Avatars.FirstOrDefault(a => a.IsActive == true)?.AvatarUrl,
             LastLogin = u.LastLogin  == null ? null : (int)(u.LastLogin.Value.Subtract(new DateTime(1970, 1, 1))).TotalSeconds,
+            LastSeenAt = u.LastSeenAt  == null ? null : (int)(u.LastSeenAt.Value.Subtract(new DateTime(1970, 1, 1))).TotalSeconds,
         }).ToList();
+    }
+
+    public async Task<Dictionary<int, DateTime?>> GetLastSeenAtByIds(
+        List<int> userIds
+    ) {
+        if (userIds.Count == 0)
+            return new Dictionary<int, DateTime?>();
+        return await _context.Users
+            .Where(u => userIds.Contains(u.Id))
+            .ToDictionaryAsync(
+                u => u.Id,
+                u => u.LastSeenAt
+            );
     }
 }
 /*

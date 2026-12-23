@@ -1,6 +1,9 @@
 import { connectSignalR } from './connection.js';
 import { cogniApi, getCurrentUserId, setCurrentUser, showToast } from './globals.js';
 import { addToGroup, createGroup, renameGroup, startDm } from './signalR.js';
+
+console.log("side-panel.js loaded");
+
 const groupUsers = new Set();
 
 document.getElementById("register").addEventListener("click", async function() {
@@ -37,6 +40,8 @@ document.getElementById("register").addEventListener("click", async function() {
 })
 
 document.getElementById("login").addEventListener("click", async function() {
+    console.log("LOGIN BUTTON CLICKED");
+
     const email = document.getElementById("login_email").value.trim();
     const password = document.getElementById("login_password").value.trim();
 
@@ -56,10 +61,12 @@ document.getElementById("login").addEventListener("click", async function() {
         }
     });
     let data = await response.json()
+    console.log("LOGIN RESPONSE:", data);
     if (!response.ok) {
         showToast("Failed to login: " + data);
         return;
     }
+
     let token = data.accessToken
     let id;
     try {
@@ -76,7 +83,9 @@ document.getElementById("login").addEventListener("click", async function() {
     }
     
     setCurrentUser(id);
-    connectSignalR(token);
+    console.log("Calling connectSignalR");
+    await connectSignalR(token);
+    console.log("connectSignalR finished");
 })
 
 document.getElementById("add_id_to_group_list").addEventListener("click", function() {
