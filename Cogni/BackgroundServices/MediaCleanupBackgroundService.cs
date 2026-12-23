@@ -12,7 +12,7 @@ public class MediaCleanupBackgroundService : BackgroundService
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<MediaCleanupBackgroundService> _logger;
-    private readonly Uri _publicUri;
+    private readonly Uri? _publicUri;
 
     public MediaCleanupBackgroundService(
         IServiceScopeFactory scopeFactory,
@@ -24,13 +24,17 @@ public class MediaCleanupBackgroundService : BackgroundService
 
         var publicUrl = configuration["Minio:PublicUrl"];
 
-        if (!Uri.TryCreate(publicUrl, UriKind.Absolute, out var publicUri))
+        if (Uri.TryCreate(publicUrl, UriKind.Absolute, out var publicUri))
         {
-            throw new InvalidOperationException(
-                "Некорректно задан параметр Minio:PublicUrl");
+            _publicUri = publicUri;
         }
-
-        _publicUri = publicUri;
+        else
+        {
+            _logger.LogWarning(
+                "Minio:PublicUrl не задан как абсолютный URI ({PublicUrl}); очистка будет распознавать только относительные пути /{Bucket}/ и имена объектов.",
+                publicUrl,
+                BucketName);
+        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -149,6 +153,13 @@ public class MediaCleanupBackgroundService : BackgroundService
         {
             var rawKey = url.Trim();
 
+            var relPrefix = $"/{BucketName}/";
+            if (rawKey.StartsWith(relPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                objectKey = Uri.UnescapeDataString(rawKey.Substring(relPrefix.Length));
+                return IsSafeObjectKey(objectKey);
+            }
+
             if (rawKey.Contains('/') || rawKey.Contains('\\') ||
                 rawKey is "." or ".." || rawKey.Contains("://"))
             {
@@ -158,6 +169,9 @@ public class MediaCleanupBackgroundService : BackgroundService
             objectKey = rawKey;
             return !string.IsNullOrWhiteSpace(objectKey);
         }
+
+        if (_publicUri == null)
+            return false;
 
         var sameServer =
             uri.Scheme.Equals(_publicUri.Scheme, StringComparison.OrdinalIgnoreCase) &&

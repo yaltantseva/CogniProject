@@ -111,10 +111,14 @@ namespace Cogni.Database.Repositories
 
         var errors = await _minioClient.RemoveObjectsAsync(args);
 
-        foreach (var error in errors)
+        var errorMessages = errors
+            .Select(error => $"{error.Key}: {error.Message}")
+            .ToList();
+
+        if (errorMessages.Count > 0)
         {
             throw new InvalidOperationException(
-                $"Ошибка удаления объекта {error.Key}: {error.Message}");
+                $"Ошибка удаления объектов: {string.Join("; ", errorMessages)}");
         }
     }
 
