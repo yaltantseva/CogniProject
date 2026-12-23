@@ -6,6 +6,7 @@ using Cogni.Authentication;
 using ChatService.Models;
 using ChatService.Repository;
 using ChatService.Services;
+using ChatService.BackgroundServices;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -119,6 +120,7 @@ builder.Services.AddTransient<IChatRepository, ChatRepository>();
 builder.Services.AddTransient<IHubService, HubService>();
 builder.Services.AddTransient<IRedisRepository, RedisRepository>();
 builder.Services.AddHostedService<RabbitMqConsumerService>();
+builder.Services.AddHostedService<ChatMediaCleanupService>();
 builder.Services.AddControllers();
 
 builder.Services.AddAuthentication(x =>

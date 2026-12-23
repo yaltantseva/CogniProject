@@ -6,6 +6,7 @@ using Cogni.Database.Context;
 using Cogni.Database.Repositories;
 using Cogni.Database.Seeding;
 using Cogni.Services;
+using Cogni.BackgroundServices;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -119,6 +120,7 @@ builder.Services.AddScoped<IMbtiService, MbtiService>();
 builder.Services.AddScoped<IImageConverterService, ImageConverterService>();
 builder.Services.AddScoped<IArticleService, ArticleService>();
 builder.Services.AddScoped<IArticleRepository, ArticleRepository>();
+builder.Services.AddHostedService<MediaCleanupBackgroundService>();
 builder.Services.AddAuthentication(x =>
 {
     x.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
