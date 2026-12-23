@@ -316,6 +316,10 @@ public class ChatHubController : Hub
         await _db.AddToGroup(user, chatId, userId);
     }
 
+    [InvokableSignalREvent("Used for notifying that client is typing in specific chat (legacy alias for SendTyping)."),
+    EventArgDescription("chatId", "Id of chat")]
+    public Task Typing(string chatId) => SendTyping(chatId);
+
     [InvokableSignalREvent("Used for notifying that client is typing in specific chat."),
     EventArgDescription("chatId", "Id of chat")]
     public async Task SendTyping(string chatId)
