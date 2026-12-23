@@ -21,18 +21,24 @@ public class ChatHubController : Hub
     private readonly IChatRepository _db;
     private readonly IRedisRepository _redisRepository;
     private readonly TokenValidation _tokenValidation;
+    private readonly IPresenceService _presenceService;
+    private readonly ITypingService _typingService;
     public ChatHubController(
         ILogger<ChatHubController> logger,
         IHubService hubService,
         IRedisRepository redis,
         IChatRepository db,
-        IConfiguration config
+        IConfiguration config,
+        IPresenceService presenceService,
+        ITypingService typingService
     ) {
         _logger = logger;
         _hubService = hubService;
         _redisRepository = redis;
         _db = db;
         _tokenValidation = new TokenValidation(config);
+        _presenceService = presenceService;
+        _typingService = typingService;
     }
 
     [InvokableSignalREvent("Connection root"),
@@ -46,28 +52,92 @@ public class ChatHubController : Hub
     )]
     public override async Task OnConnectedAsync()
     {
-        _logger.LogInformation("Connected: {ConnectionId}", Context.ConnectionId);
+        _logger.LogInformation(
+            "Connected: {ConnectionId}",
+            Context.ConnectionId
+        );
+
         var token = Context.GetHttpContext()?.Request.Query["token"].ToString();
-        _logger.LogDebug("Token: {Token}", token);
-        try {
+        string? userId = null;
+        try
+        {
             var payload = _tokenValidation.GetTokenPayload(token ?? string.Empty)
                 ?? throw new InvalidOperationException("Invalid token payload");
+            userId = payload.UserId.ToString();
             _logger.LogDebug("Payload: {Payload}", payload);
-            var userId = payload.UserId;
-            _hubService.AddRel(userId.ToString(), Context.ConnectionId);
+            _hubService.AddRel(userId, Context.ConnectionId);
+            await _presenceService.HeartbeatAsync(
+                userId,
+                Context.ConnectionId
+            );
+
             await base.OnConnectedAsync();
-        } catch (Exception e) {
-            _logger.LogWarning("Aborted due invalid token: {ErrorMessage}", e.Message);
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(
+                e,
+                "Failed to establish connection {ConnectionId}",
+                Context.ConnectionId
+            );
+
+            if (userId != null)
+            {
+                try
+                {
+                    await _presenceService.DisconnectAsync(
+                        userId,
+                        Context.ConnectionId
+                    );
+                }
+                catch (Exception cleanupException)
+                {
+                    _logger.LogError(
+                        cleanupException,
+                        "Failed to clean up presence for {UserId}",
+                        userId
+                    );
+                }
+
+                _hubService.RemoveRel(Context.ConnectionId);
+            }
+
             Context.Abort();
-            return;
         }
     }
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        _logger.LogInformation("Disconnected: {ConnectionId}", Context.ConnectionId);
-        _hubService.RemoveRel(Context.ConnectionId);
-        await base.OnDisconnectedAsync(exception);
+        _logger.LogInformation(
+            "Disconnected: {ConnectionId}",
+            Context.ConnectionId
+        );
+
+        var userId = _hubService.GetUserId(Context.ConnectionId);
+        try
+        {
+            if (userId != null)
+            {
+                await _presenceService.DisconnectAsync(
+                    userId,
+                    Context.ConnectionId
+                );
+            }
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(
+                e,
+                "Failed to update presence on disconnect: UserId={UserId}, ConnectionId={ConnectionId}",
+                userId,
+                Context.ConnectionId
+            );
+        }
+        finally
+        {
+            _hubService.RemoveRel(Context.ConnectionId);
+            await base.OnDisconnectedAsync(exception);
+        }
     }
 
     [InvokableSignalREvent($"Used for notifying that client is online. Send every (" + RedisRepository.ONLINE_LIFETIME_SECONDS + " - 1) seconds.")]
@@ -111,7 +181,12 @@ public class ChatHubController : Hub
         var user = _hubService.GetUserId(Context.ConnectionId);
         if (user == null) return;
         var chat_list = await _db.GetChatList(user);
-        _logger.LogDebug("Chat list: {ChatList}", chat_list);
+        _logger.LogInformation(
+            "GetChatList called. UserId: {UserId}, Chats count: {Count}, Chat IDs: {ChatIds}",
+            user,
+            chat_list.Count,
+            string.Join(", ", chat_list.Select(c => c.id))
+        );
         if (chat_list.Count == 0){
             return;
         }
@@ -180,6 +255,17 @@ public class ChatHubController : Hub
         _logger.LogInformation("Sending msg for chatId: {ChatId} {Message} {Attachments}", chatId, msg, attachments);
         var message = await _db.SendMsg(chatId, user, msg, attachments ?? new List<string>());
         await _redisRepository.StopTyping(user, chatId);
+        if (message != null)
+        {
+            var members = await _db.GetChatMembers(chatId);
+            foreach (var memberId in members)
+            {
+                if (memberId != user)
+                {
+                    await _redisRepository.IncrementUnreadAsync(memberId, chatId);
+                }
+            }
+        }
         await Clients.Caller.SendAsync("MsgSent", message);
     }
 
@@ -230,12 +316,18 @@ public class ChatHubController : Hub
         await _db.AddToGroup(user, chatId, userId);
     }
 
-    [InvokableSignalREvent($"Used for notifying that client is typing in specific chat. Send every (" + RedisRepository.TYPING_LIFETIME_SECONDS + " - 1) seconds."),
+    [InvokableSignalREvent("Used for notifying that client is typing in specific chat (legacy alias for SendTyping)."),
     EventArgDescription("chatId", "Id of chat")]
-    public async Task Typing(string chatId) {
+    public Task Typing(string chatId) => SendTyping(chatId);
+
+    [InvokableSignalREvent("Used for notifying that client is typing in specific chat."),
+    EventArgDescription("chatId", "Id of chat")]
+    public async Task SendTyping(string chatId)
+    {
         var user = _hubService.GetUserId(Context.ConnectionId);
-        if (user == null) return;
-        await _redisRepository.Typing(user, chatId);
+        if (user == null)
+            return;
+        await _typingService.NotifyTypingAsync(user, chatId);
     }
 
     [InvokableSignalREvent("Used for getting typing chats."),
@@ -270,14 +362,33 @@ public class ChatHubController : Hub
         }
     }
 
-    [InvokableSignalREvent($"Used for marking messages in specific chat as readen"),
+    [InvokableSignalREvent("Used for marking messages in specific chat as readen (legacy alias for MarkDialogAsRead)"),
     EventArgDescription("chatId", "Id of chat"),
     EventArgDescription("lastMessageId", "Id of last readen message"),
-    SignalRCustomEventDescription("Send -1 as lastMessageId to mark all messages as readen")]
-    public async Task ReadMessages(string chatId, int lastMessageId) {
+    SignalRCustomEventDescription("Send -1 as lastMessageId to mark all messages as readen.")]
+    public Task ReadMessages(string chatId, int lastMessageId) =>
+        MarkDialogAsRead(chatId, lastMessageId);
+
+    [InvokableSignalREvent("Used for marking messages in specific chat as readen"),
+    EventArgDescription("chatId", "Id of chat"),
+    EventArgDescription("lastReadMessageId", "Id of last readen message"),
+    SignalRCustomEventDescription("Send -1 as lastReadMessageId to mark all messages as readen. Sends MessagesRead event to senders.")]
+    public async Task MarkDialogAsRead(string chatId, int lastReadMessageId) {
         var user = _hubService.GetUserId(Context.ConnectionId);
         if (user == null) return;
-        await _db.ReadMessages(chatId, user, lastMessageId);
+
+        // Вызываем метод репозитория, который теперь возвращает список ID отправителей
+        var senderIds = await _db.ReadMessages(chatId, user, lastReadMessageId);
+        
+        await _redisRepository.ResetUnreadAsync(user, chatId);
+
+        // Рассылаем событие MessagesRead каждому отправителю
+        foreach (var senderId in senderIds) {
+            await _hubService.SendMessage("MessagesRead", senderId.ToString(), new {
+                chatId = chatId,
+                lastReadMessageId = lastReadMessageId
+            });
+        }
     }
 
     [InvokableSignalREvent($"Used for deleting message"),
@@ -303,6 +414,19 @@ public class ChatHubController : Hub
         if (err != null) {
             await Clients.Caller.SendAsync("ErrorResponse", err);
         }
+    }
+
+    [InvokableSignalREvent("Heartbeat: refresh online presence")]
+    public async Task Heartbeat()
+    {
+        var userId = _hubService.GetUserId(Context.ConnectionId);
+        if (userId == null)
+            return;
+
+        await _presenceService.HeartbeatAsync(
+            userId,
+            Context.ConnectionId
+        );
     }
 }
 

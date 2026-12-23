@@ -11,5 +11,6 @@ public class PublicUserModel
     public string TypeMbti {get; set;} = string.Empty;
     public string? ActiveAvatar {get; set;}
     public int? LastLogin {get; set;}
+    public int? LastSeenAt {get; set;}
 
 }

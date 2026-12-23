@@ -8,6 +8,8 @@ using System.Runtime.Intrinsics.X86;
 using System.Threading.Tasks;
 using Cogni.Database.Entities;
 using Cogni.Authentication;
+using Cogni.Contracts.Responses;
+using StackExchange.Redis;
 
 namespace Cogni.Services;
 public class UserService : IUserService
@@ -17,13 +19,21 @@ public class UserService : IUserService
     private readonly ITokenService _tokenService;
     private readonly IMbtiService _mbtiService;
     private readonly IImageService _imageService;
-    public UserService(IUserRepository repo, ITokenService tokenService, IPasswordHasher passwordHasher, IMbtiService mbtiService, IImageService imageService)
-    {
+    private readonly IDatabase _redis;
+    public UserService(
+        IUserRepository repo,
+        ITokenService tokenService,
+        IPasswordHasher passwordHasher,
+        IMbtiService mbtiService,
+        IImageService imageService,
+        IConnectionMultiplexer redis
+    ) {
         _userRepository = repo;
         _tokenService = tokenService;
         _passwordHasher = passwordHasher;
         _mbtiService = mbtiService;
         _imageService = imageService;
+        _redis = redis.GetDatabase();
     }
 
     public async Task<string?> ChangeAvatar(int id, IFormFile picture)
@@ -164,5 +174,40 @@ public class UserService : IUserService
     {
         if (userIds.Count == 0) return new List<PublicUserModel>();
         return await _userRepository.GetUsersByIds(userIds);
+    }
+
+    public async Task<Dictionary<int, UserOnlineStatusResponse>> GetOnlineStatuses(
+        List<int> userIds
+    ) {
+        var uniqueUserIds = userIds.Distinct().ToList();
+        if (uniqueUserIds.Count == 0)
+            return new Dictionary<int, UserOnlineStatusResponse>();
+
+        var onlineMembers = await _redis.SetMembersAsync(
+            "presence:online_users"
+        );
+
+        var onlineUserIds = new HashSet<int>();
+        foreach (var member in onlineMembers)
+        {
+            if (int.TryParse(member.ToString(), out var id))
+                onlineUserIds.Add(id);
+        }
+
+        var lastSeenAt = await _userRepository.GetLastSeenAtByIds(uniqueUserIds);
+        var result = new Dictionary<int, UserOnlineStatusResponse>();
+        foreach (var userId in uniqueUserIds)
+        {
+            lastSeenAt.TryGetValue(userId, out var lastSeen);
+            result[userId] = new UserOnlineStatusResponse
+            {
+                IsOnline = onlineUserIds.Contains(userId),
+                LastSeenAt = lastSeen.HasValue
+                    ? DateTime.SpecifyKind(lastSeen.Value, DateTimeKind.Utc)
+                    : null
+            };
+        }
+
+        return result;
     }
 }

@@ -6,6 +6,7 @@ using Cogni.Authentication;
 using ChatService.Models;
 using ChatService.Repository;
 using ChatService.Services;
+using ChatService.BackgroundServices;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -109,9 +110,25 @@ builder.Services.AddMinio(client =>
     var minioSecretKey = builder.Configuration.GetValue<string>("Minio:SecretKey");
 
     client.WithEndpoint(minioEndpoint)
-          .WithCredentials(minioAccessKey, minioSecretKey)
-          .WithSSL(false);
+        .WithCredentials(minioAccessKey, minioSecretKey)
+        .WithSSL(false);
 });
+
+builder.Services.AddScoped<IPresenceService, PresenceService>();
+builder.Services.AddSingleton<PresenceEventService>();
+builder.Services.AddSingleton<IPresenceEventPublisher>(sp =>
+    sp.GetRequiredService<PresenceEventService>());
+builder.Services.AddHostedService(sp =>
+    sp.GetRequiredService<PresenceEventService>());
+builder.Services.AddHostedService<PresenceCleanupService>();
+
+builder.Services.AddSingleton<TypingEventService>();
+builder.Services.AddSingleton<ITypingService>(
+    sp => sp.GetRequiredService<TypingEventService>()
+);
+builder.Services.AddHostedService(
+    sp => sp.GetRequiredService<TypingEventService>()
+);
 
 builder.Services.AddSignalR();
 builder.Services.AddScoped<ChatHubController>();
@@ -119,7 +136,9 @@ builder.Services.AddTransient<IChatRepository, ChatRepository>();
 builder.Services.AddTransient<IHubService, HubService>();
 builder.Services.AddTransient<IRedisRepository, RedisRepository>();
 builder.Services.AddHostedService<RabbitMqConsumerService>();
+builder.Services.AddHostedService<ChatMediaCleanupService>();
 builder.Services.AddControllers();
+builder.Services.AddScoped<IChatService, ChatService.Services.ChatService>();
 
 builder.Services.AddAuthentication(x =>
 {

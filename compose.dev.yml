@@ -40,7 +40,7 @@ services:
       [
         "redis-server",
         "--requirepass", "password",
-        "--user", "user", "on", ">password", "~*", "allcommands",
+        "--user", "user", "on", ">password", "~*", "&presence:*", "&typing:*", "allcommands",
         "--user", "default", "off", "nopass", "nocommands"
       ]
     volumes:
@@ -105,6 +105,7 @@ services:
     command: ["run"]
     environment:
       MIGRATE: 'true'
+      Minio__PublicUrl: "http://localhost:9000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -125,7 +126,7 @@ services:
       context: .
       dockerfile: ./ChatService/Dockerfile.dev
     ports:
-      - "15108:5108"
+      - "5108:5108"
     image: chat-backend
     restart: unless-stopped
     entrypoint: ["sh", "-c"]

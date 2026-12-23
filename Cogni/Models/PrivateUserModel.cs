@@ -10,6 +10,7 @@ public class PrivateUserModel
     public string? BannerImage {get; set;}
     public string Role {get; set;} = string.Empty;
     public int? LastLogin {get; set;}
+    public int? LastSeenAt {get; set;}
     public byte[] Salt {get; set;} = Array.Empty<byte>();
     public string? PasswordHash {get; set;}
     public string? Email {get; set;}

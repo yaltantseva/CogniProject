@@ -61,4 +61,33 @@ public class RedisRepository : IRedisRepository {
         }
         return typing;
     }
+    public async Task IncrementUnreadAsync(string userId, string chatId)
+    {
+        // HINCRBY user:unread_dialogs:{userId} {chatId} 1
+        await _redisDb.HashIncrementAsync($"user:unread_dialogs:{userId}", chatId, 1);
+    }
+
+    public async Task ResetUnreadAsync(string userId, string chatId)
+    {
+        // HSET user:unread_dialogs:{userId} {chatId} 0
+        // Можно было бы удалить (HashDelete), но надежнее просто обнулить
+        await _redisDb.HashSetAsync($"user:unread_dialogs:{userId}", chatId, 0);
+    }
+
+    public async Task<Dictionary<string, int>> GetUnreadCountsAsync(string userId)
+    {
+        var entries = await _redisDb.HashGetAllAsync($"user:unread_dialogs:{userId}");
+        var result = new Dictionary<string, int>();
+
+        foreach (var entry in entries)
+        {
+            if (int.TryParse(entry.Value, out var count) && count >= 0)
+            {
+                // entry.Name - это chatId (ключ в хеше)
+                result[entry.Name!] = count;
+            }
+        }
+
+        return result;
+    }
 }
