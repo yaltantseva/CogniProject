@@ -35,14 +35,14 @@ services:
     image: redis:7.2.4-alpine
     restart: always
     environment:
-      REDIS_ARGS: "--requirepass password --user user on >password ~* allcommands --user default off nopass nocommands"
+      REDIS_ARGS: "--requirepass password --user user on >password ~* &presence:* &typing:* allcommands --user default off nopass nocommands"
     ports:
       - "5002:6379"
     command:
       [
         "redis-server",
         "--requirepass", "password",
-        "--user", "user", "on", ">password", "~*", "allcommands",
+        "--user", "user", "on", ">password", "~*", "&presence:*", "&typing:*", "allcommands",
         "--user", "default", "off", "nopass", "nocommands"
       ]
     volumes:
