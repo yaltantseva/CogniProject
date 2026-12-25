@@ -45,9 +45,19 @@ namespace Cogni.Services
                 var avatarUrl = user.Avatars?.FirstOrDefault(a => a.IsActive == true)?.AvatarUrl;
 
                 // Вычисление времени с момента публикации
-                var timeSincePublication = article.Created.HasValue
-                    ? article.Created.Value.ToLocalTime().Humanize(culture: new System.Globalization.CultureInfo("ru-RU"))
-                    : "Неизвестно";
+                string timeSincePublication = "Неизвестно";
+                if (article.Created.HasValue)
+                {
+                    var localDate = article.Created.Value.ToLocalTime();
+                    try
+                    {
+                        timeSincePublication = localDate.Humanize(culture: new System.Globalization.CultureInfo("ru-RU"));
+                    }
+                    catch (System.Globalization.CultureNotFoundException)
+                    {
+                        timeSincePublication = localDate.ToString("dd.MM.yyyy");
+                    }
+                }
 
                 var r = new ArticlePreviewResponse(
                     article.Id,

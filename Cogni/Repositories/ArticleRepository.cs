@@ -50,7 +50,8 @@ namespace Cogni.Database.Repositories
                     .ThenInclude(u => u.IdMbtiTypeNavigation) // Подтягиваем название MBTI
                 .Include(a => a.IdUserNavigation)
                     .ThenInclude(u => u.Avatars) // Подтягиваем аватары автора
-                .OrderByDescending(a => a.Created ?? DateTime.MinValue)
+                .OrderByDescending(a => a.Created.HasValue)
+                .ThenByDescending(a => a.Created)
                 .ThenByDescending(a => a.Id)
                 .ToListAsync();
         }
